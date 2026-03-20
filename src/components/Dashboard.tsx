@@ -17,15 +17,16 @@ interface DashboardProps {
   sentToday: any[];
   onNavigate: (tab: 'dashboard' | 'customers' | 'payments' | 'barcode') => void;
   onRunAutomation: () => void;
+  canInstall?: boolean;
+  onInstall?: () => void;
 }
 
-const Dashboard: React.FC<DashboardProps> = ({ stats, recentPayments, sentToday, onNavigate, onRunAutomation }) => {
+const Dashboard: React.FC<DashboardProps> = ({ stats, recentPayments, sentToday, onNavigate, onRunAutomation, canInstall, onInstall }) => {
   const cards = [
     { id: 'customers', label: 'Total Clientes', value: stats.totalCustomers, icon: Users, color: 'emerald' },
     { id: 'payments', label: 'Pagamentos Pendentes', value: `R$ ${stats.pendingAmount.toFixed(2)}`, icon: AlertCircle, color: 'amber' },
     { id: 'payments', label: 'Pagamentos Recebidos', value: `R$ ${stats.paidAmount.toFixed(2)}`, icon: CheckCircle2, color: 'emerald' },
     { id: 'payments', label: 'Vencidos', value: stats.overdueCount, icon: TrendingDown, color: 'rose' },
-    { id: 'barcode', label: 'Gerador de Código', value: 'EAN-13', icon: Barcode, color: 'emerald' },
   ];
 
   return (
@@ -36,6 +37,15 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, recentPayments, sentToday,
           <p className="text-zinc-500">Acompanhe o desempenho financeiro da sua empresa.</p>
         </div>
         <div className="flex items-center gap-2">
+          {canInstall && (
+            <button
+              onClick={onInstall}
+              className="flex items-center gap-2 px-4 py-2 bg-emerald-600 text-white hover:bg-emerald-700 rounded-xl transition-all font-bold shadow-lg shadow-emerald-100"
+            >
+              <Sparkles size={18} />
+              Instalar App
+            </button>
+          )}
           <button
             onClick={() => logOut()}
             className="flex items-center gap-2 px-4 py-2 bg-rose-50 text-rose-600 hover:bg-rose-100 rounded-xl transition-all font-bold"
@@ -67,6 +77,25 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, recentPayments, sentToday,
             </div>
           </motion.div>
         ))}
+        
+        {/* Barcode Card - Separate to keep grid balanced if install button is present */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.4 }}
+          onClick={() => onNavigate('barcode')}
+          className="bg-white p-6 rounded-2xl border border-zinc-200 shadow-sm hover:shadow-md transition-all duration-200 cursor-pointer hover:scale-[1.02] active:scale-[0.98]"
+        >
+          <div className="flex items-center gap-4">
+            <div className="p-3 bg-emerald-50 text-emerald-600 rounded-xl">
+              <Barcode size={24} />
+            </div>
+            <div>
+              <p className="text-sm font-medium text-zinc-500">Gerador de Código</p>
+              <p className="text-2xl font-bold text-zinc-900">EAN-13</p>
+            </div>
+          </div>
+        </motion.div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 pb-10">
@@ -230,6 +259,21 @@ const Dashboard: React.FC<DashboardProps> = ({ stats, recentPayments, sentToday,
           </div>
           <div className="absolute -right-10 -bottom-10 w-40 h-40 bg-white/10 rounded-full blur-3xl" />
           <div className="absolute -left-10 -top-10 w-40 h-40 bg-emerald-400/20 rounded-full blur-3xl" />
+        </div>
+
+        {/* PWA Install Info */}
+        <div className="bg-white rounded-3xl p-6 border border-zinc-200 shadow-sm space-y-4">
+          <div className="flex items-center gap-3 text-emerald-600">
+            <Sparkles size={24} />
+            <h3 className="font-bold text-lg">Versão App Mobile</h3>
+          </div>
+          <p className="text-sm text-zinc-600 leading-relaxed">
+            Você pode instalar este sistema no seu celular para acesso rápido:
+          </p>
+          <ul className="text-xs text-zinc-500 space-y-2 list-disc pl-4">
+            <li>No <strong>Android</strong>: Clique no botão "Instalar App" acima ou use "Adicionar à tela inicial" no menu do Chrome.</li>
+            <li>No <strong>iPhone (iOS)</strong>: Toque no ícone de compartilhar no Safari e selecione "Adicionar à Tela de Início".</li>
+          </ul>
         </div>
       </div>
     </div>

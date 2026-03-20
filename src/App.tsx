@@ -38,6 +38,29 @@ export default function App() {
   const [isReminderLoading, setIsReminderLoading] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string, type: 'customer' | 'payment' } | null>(null);
   const [notification, setNotification] = useState<{ message: string, type: 'success' | 'error' | 'info' } | null>(null);
+  const [deferredPrompt, setDeferredPrompt] = useState<any>(null);
+
+  useEffect(() => {
+    const handleBeforeInstallPrompt = (e: any) => {
+      e.preventDefault();
+      setDeferredPrompt(e);
+    };
+
+    window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+
+    return () => {
+      window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
+    };
+  }, []);
+
+  const handleInstallApp = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    const { outcome } = await deferredPrompt.userChoice;
+    if (outcome === 'accepted') {
+      setDeferredPrompt(null);
+    }
+  };
 
   useEffect(() => {
     if (notification) {
@@ -430,6 +453,8 @@ export default function App() {
                     sentToday={sentToday}
                     onNavigate={setActiveTab}
                     onRunAutomation={handleRunAutomation}
+                    canInstall={!!deferredPrompt}
+                    onInstall={handleInstallApp}
                   />
                 )}
                 {activeTab === 'customers' && (

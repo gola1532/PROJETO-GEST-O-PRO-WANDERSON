@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: customers
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - phone: string (optional)
+    //   - document: string (optional)
+    //   - createdAt: timestamp (required)
+    //   - createdBy: string (required, UID)
+    //
+    // Collection: payments
+    // Document ID: auto-generated
+    // Fields:
+    //   - customerId: string (required)
+    //   - customerName: string (required)
+    //   - amount: number (required, positive)
+    //   - dueDate: string (required, ISO date)
+    //   - status: string (required, enum: pending, paid, overdue)
+    //   - description: string (optional)
+    //   - barcode: string (optional, EAN-13 format)
+    //   - createdAt: timestamp (required)
+    //   - createdBy: string (required, UID)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && 
+         get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "omegasorteloterias@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidCustomer(data) {
+      return hasRequiredFields(['name', 'email', 'createdAt', 'createdBy']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             isValidEmail(data.email) &&
+             data.createdBy == request.auth.uid;
+    }
+
+    function isValidPayment(data) {
+      return hasRequiredFields(['customerId', 'customerName', 'amount', 'dueDate', 'status', 'createdAt', 'createdBy']) &&
+             data.customerId is string &&
+             data.customerName is string &&
+             data.amount is number && data.amount > 0 &&
+             data.status in ['pending', 'paid', 'overdue'] &&
+             data.createdBy == request.auth.uid &&
+             (!('barcode' in data) || (data.barcode is string && data.barcode.matches("^\\d{13}$"))) &&
+             (!('description' in data) || data.description is string) &&
+             (!('lastReminderSentAt' in data) || data.lastReminderSentAt is timestamp) &&
+             (!('updatedAt' in data) || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow write: if isOwner(userId) || isAdmin();
+    }
+
+    match /customers/{customerId} {
+      allow read: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidCustomer(request.resource.data);
+      allow update: if isAuthenticated() && isValidCustomer(request.resource.data) && (resource.data.createdBy == request.auth.uid || isAdmin());
+      allow delete: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin());
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidPayment(request.resource.data);
+      allow update: if isAuthenticated() && isValidPayment(request.resource.data) && (resource.data.createdBy == request.auth.uid || isAdmin());
+      allow delete: if isAuthenticated() && (resource.data.createdBy == request.auth.uid || isAdmin());
+    }
+
+    match /test/{docId} {
+      allow read: if true;
+    }
+  }
+}
